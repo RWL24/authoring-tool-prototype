@@ -1080,11 +1080,11 @@ const hs=[ // canvas hotspots (stage coords)
 ];
 let selId=null;
 const STEP={narrative:['Narrative','m_narrative','rgba(139,127,255,.18)','Jesse › Thinking · 1 line'],trivia:['Trivia','m_trivia','rgba(20,184,166,.18)','3 questions'],minigame:['Mini game','m_minigame','rgba(34,197,94,.18)',"Jesse's Jigsaw"],video:['Video','m_video','rgba(59,130,246,.18)','No video chosen'],sfx:['Sound effect','m_sfx','rgba(14,165,198,.18)','No sound chosen'],popup:['Pop-up','m_popup','rgba(245,158,11,.18)','Not quite'],unlock:['Unlock layer','m_unlock','rgba(201,79,216,.18)','Pyramid door → Open'],collect:['Collect item','m_collect','rgba(106,165,18,.18)','Brass key · 25 coins'],endgame:['End game','m_endgame','rgba(226,232,240,.18)','The game ends here']};
-const EXPANDABLE=new Set(['narrative','minigame','video','sfx','trivia','popup']);
+const EXPANDABLE=new Set(['narrative','minigame','video','sfx','trivia','popup','unlock','collect','endgame']);
 const sounds=[["found_chime.m4a","0:02"],["door_creak.wav","0:03"],["sparkle.mp3","0:01"],["bg_music.mp3","2:58"]];
 const videos=[["planet-orbit.mp4","0:06"],["door_open.mp4","0:06"]];
 const scenes=[["Recently used",null,[["Gear Operation","sl_gear"],["gear_room_door","sl_gear"]]],["Locker room",12,[["locker_vent","sl_locker"],["locker_desk","sl_locker"],["locker_shelf","sl_locker"]]],["Gear operation",9,[["gear_cogs","sl_gear"],["gear_lever","sl_gear"]]]];
-const sel=()=>hs.find(h=>h.id===selId);
+const sel=()=>hs.find(h=>h.id===selId);const seqT=()=>window.__seqTarget||sel();
 
 /* ---------- library ---------- */
 function libItems(){let a=[...((window.__up||{})[tab]||[]),...((window.__fresh&&!(window.__imp||{})[tab])?[]:(LIB[tab]||[]))];if(tab==='interactive'&&laptopImported)a=[a[0],['lock_laptop','t_laptop','0.69MB',0],...a.slice(1)];const q=$('#libQ').value.trim().toLowerCase();return a.filter(([n])=>n.toLowerCase().includes(q))}
@@ -1192,7 +1192,7 @@ function openP(k){closePops();const[f,p]=pops[k];f.classList.add('open');p.class
 Object.entries(pops).forEach(([k,[f,p]])=>{f.onclick=e=>{e.stopPropagation();openPop===k?closePops():openP(k)};p.onclick=e=>e.stopPropagation()});
 document.addEventListener('click',e=>{if(!e.target.closest('#stepMenu,#addStep,.mini,.sel2,.vpick'))closePops()});
 
-function renderInsp(){
+function renderInsp(){if(window.__seqHome&&sel())__seqHome();
   const h=sel();
   const INV=h.kind==='inventory',HO=h.kind==='hidden'||INV;h.steps=h.steps||[];$('#insp').classList.toggle('ho',HO);$('#insp').classList.toggle('inv',INV);
   $('#insp .ttag').innerHTML='<i></i>'+(INV?'Inventory object':HO?'Hidden object':'Interactive layer');
@@ -1239,9 +1239,9 @@ $('#sndQ').oninput=renderSnd;
 /* ---------- sequence ---------- */
 $('#stepMenu').innerHTML=Object.entries(STEP).map(([k,[t,ic,bg]])=>`<div class="mrow" data-k="${k}"><span class="stile" style="background:${bg}"><img class="ic" src="${__A[(ic)+'.svg']||'assets/'+(ic)+'.svg'}" width="13" height="13" alt=""></span>${t}</div>`).join('');
 $('#addStep').onclick=e=>{e.stopPropagation();const m=$('#stepMenu'),was=m.classList.contains('show');closePops();if(was)return;
-  m.classList.add('show');const r=$('#addStep').getBoundingClientRect(),ins=$('#insp').getBoundingClientRect();
+  m.classList.add('show');const r=$('#addStep').getBoundingClientRect(),ins=($('#addStep').closest('.xsp')||$('#insp')).getBoundingClientRect();
   const below=(ins.bottom-r.bottom)/K>m.offsetHeight+8;m.style.top=below?'calc(100% + 4px)':'';m.style.bottom=below?'':'calc(100% + 4px)'};
-$$('#stepMenu .mrow').forEach(r=>r.onclick=e=>{e.stopPropagation();const h=sel();h.steps.push({k:r.dataset.k,open:EXPANDABLE.has(r.dataset.k),game:"Jesse's Jigsaw",file:null,vol:80,end:false,char:null,state:null,pos:'Left',lines:['Hey! You found the golden donut!','The Hatter hid something else in this room.','Solve my puzzle and I’ll show you where it is.']});closePops();renderSteps()});
+$$('#stepMenu .mrow').forEach(r=>r.onclick=e=>{e.stopPropagation();const h=seqT();h.steps.push({k:r.dataset.k,open:EXPANDABLE.has(r.dataset.k),game:"Jesse's Jigsaw",file:null,vol:80,end:false,char:null,state:null,pos:'Left',lines:['Hey! You found the golden donut!','The Hatter hid something else in this room.','Solve my puzzle and I’ll show you where it is.']});closePops();renderSteps()});
 /* E4 command menu: right-click or double-click a layer on the canvas (or a layer node) */
 (()=>{const stg=$('#stage');const m=document.createElement('div');m.className='cmenu cmdm';m.id='cmdMenu';m.hidden=true;m.setAttribute('role','menu');stg.appendChild(m);
 const sub=document.createElement('div');sub.className='cmdsub';sub.id='cmdSub';sub.hidden=true;stg.appendChild(sub);
@@ -1284,8 +1284,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden)close()})
 
 let dragStep=null;
 function renderSteps(){
-  const h=sel();$('#seqEmpty').hidden=h.steps.length>0;
-  $('#steps').innerHTML=h.steps.map((s,i)=>{const[t,ic,bg,def]=STEP[s.k];const sub=s.k==='trivia'?(n=>`${n} question${n===1?'':'s'}`)((s.q||[]).length||1):s.k==='popup'&&s.title!=null?(s.title||'Untitled'):s.k==='narrative'?nsub(s):s.k==='minigame'?s.game:(s.k==='video'||s.k==='sfx')?(s.file?(s.k==='sfx'?`${s.file} · ${s.vol}%`:s.file):def):def;
+  const h=seqT();if(!h)return;$('#seqEmpty').hidden=h.steps.length>0;
+  $('#steps').innerHTML=h.steps.map((s,i)=>{const[t,ic,bg,def]=STEP[s.k];const sub=s.k==='unlock'?(s.layer?`${s.layer} → ${s.to||'Open'}`:'No layer chosen'):s.k==='collect'?(s.item?`${s.item}${+s.coins?' · '+s.coins+' coins':''}`:'No item chosen'):s.k==='endgame'?'The game ends here':s.k==='trivia'?(n=>`${n} question${n===1?'':'s'}`)((s.q||[]).length||1):s.k==='popup'&&s.title!=null?(s.title||'Untitled'):s.k==='narrative'?nsub(s):s.k==='minigame'?s.game:(s.k==='video'||s.k==='sfx')?(s.file?(s.k==='sfx'?`${s.file} · ${s.vol}%`:s.file):def):def;
     return`<div class="step" draggable="true" data-i="${i}"><div class="sh2"><span class="num">${i+1}</span><span class="stile" style="background:${bg}"><img class="ic" src="${__A[(ic)+'.svg']||'assets/'+(ic)+'.svg'}" width="13" height="13" alt=""></span><span class="stx"><b>${t}</b><span>${esc(sub)}</span></span>${EXPANDABLE.has(s.k)?`<button class="ib tgl" aria-label="${s.open?'Collapse':'Expand'}"><img class="ic" src="${__A[(s.open?'chev_up14':'chev14')+'.svg']||'assets/'+(s.open?'chev_up14':'chev14')+'.svg'}" width="14" height="14" alt=""></button>`:''}<button class="ib del" aria-label="Delete step"><img class="ic" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTMiIGhlaWdodD0iMTMiIHZpZXdCb3g9IjAgMCAxMyAxMyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEuNjI1IDMuMjUwMDhIMTEuMzc1TTQuMzMzMzMgMy4yNTAwOFYyLjE2Njc1SDguNjY2NjdWMy4yNTAwOE0zLjI1IDMuMjUwMDhMMy43OTE2NyAxMC44MzM0SDkuMjA4MzNMOS43NSAzLjI1MDA4IiBzdHJva2Utd2lkdGg9IjAuOTc1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZT0iIzY0NzQ4QiIvPgo8L3N2Zz4K" width="13" height="13" alt=""></button></div>${s.open?body(s,i):''}</div>`}).join('');
   $$('#steps .step').forEach(el=>{const i=+el.dataset.i,s=h.steps[i];
     const t=el.querySelector('.tgl');if(t)t.onclick=e=>{e.stopPropagation();s.open=!s.open;renderSteps()};
@@ -1326,16 +1326,17 @@ function wireN(el,s){const fit=t=>{t.style.height='auto';t.style.height=t.scroll
   nst.parentElement.appendChild(m);m.onclick=e=>e.stopPropagation();
   m.querySelectorAll('.s').forEach(b=>b.onclick=()=>{s.state=b.dataset.n;m.remove();renderSteps()})};
 }
-function body(s){if(s.k==='trivia'||s.k==='popup')return '<div class="sbody xbody"></div>';
+function body(s){if(s.k==='trivia'||s.k==='popup')return '<div class="sbody xbody"></div>';if(['unlock','collect','endgame'].includes(s.k))return '<div class="sbody xbody2"></div>';
   if(s.k==='narrative')return nbody(s);
   if(s.k==='minigame')return`<div class="sbody"><div class="blk"><p class="lbl">Choose a mini game</p><div class="sel2 mg" role="button"><span>${esc(s.game)}</span><img class="ic" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHZpZXdCb3g9IjAgMCAxNCAxNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTMuNSA1LjI1TDcgOC43NUwxMC41IDUuMjUiIHN0cm9rZS13aWR0aD0iMS4wNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2U9IiM5NEEzQjgiLz4KPC9zdmc+Cg==" width="14" height="14" alt=""><div class="mini"><div data-v="Jesse's Jigsaw">Jesse's Jigsaw</div><div data-v="Memory match">Memory match</div></div></div><p class="help10">Mini games built in this tool. Completed and Quit appear as output ports on the node.</p></div></div>`;
   const isV=s.k==='video';
-  return`<div class="sbody"><div class="blk"><p class="lbl10">${isV?'Video file':'Sound file'}</p><button class="dz pick"><span class="sb"><img class="ic" src="${__A[(isV?'m_video':'sfx')+'.svg']||'assets/'+(isV?'m_video':'sfx')+'.svg'}" width="16" height="16" alt=""></span><span class="nm">${esc(s.file||(isV?'No video chosen':'No sound chosen'))}</span><span class="lb">${s.file?'Change':'Choose from Media'}</span></button>${isV?'':`<p class="lbl10">Volume</p><div class="vol"><input type="range" min="0" max="100" value="${s.vol}"><span class="vv">${s.vol}%</span></div>`}</div><div class="blk"><p class="h12">End game</p><div class="tg"><span class="x"><b>Ends the game</b><span>After this ${isV?'video':'sound'}, the game ends.</span></span><button class="sw${s.end?' on':''}" role="switch" aria-checked="${s.end}" aria-label="Ends the game"></button></div></div></div>`;
+  return`<div class="sbody"><div class="blk"><p class="lbl10">${isV?'Video file':'Sound file'}</p><button class="dz pick"><span class="sb"><img class="ic" src="${__A[(isV?'m_video':'sfx')+'.svg']||'assets/'+(isV?'m_video':'sfx')+'.svg'}" width="16" height="16" alt=""></span><span class="nm">${esc(s.file||(isV?'No video chosen':'No sound chosen'))}</span><span class="lb">${s.file?'Change':'Choose from Media'}</span></button>${isV?'':`<p class="lbl10">Volume</p><div class="vol"><input type="range" min="0" max="100" value="${s.vol}"><span class="vv">${s.vol}%</span></div>`}</div></div>`;
 }
 function wireBody(el,s){
   const sb=el.querySelector('.sbody');if(!sb)return;sb.onclick=e=>e.stopPropagation();
   if(s.k==='narrative'){wireN(el,s);return}
   if(s.k==='trivia'||s.k==='popup'){if(window.__stepEditor)__stepEditor(sb,s);return}
+  if(['unlock','collect','endgame'].includes(s.k)){if(window.__stepEditor2)__stepEditor2(sb,s,renderSteps);return}
   const mg=el.querySelector('.mg');if(mg){mg.onclick=e=>{e.stopPropagation();const m=mg.querySelector('.mini'),was=m.classList.contains('show');closePops();if(!was)m.classList.add('show')};mg.querySelectorAll('.mini div').forEach(d=>d.onclick=e=>{e.stopPropagation();s.game=d.dataset.v;closePops();renderSteps()})}
   const sw=el.querySelector('.sw');if(sw)sw.onclick=()=>{s.end=!s.end;renderSteps()};
   const rg=el.querySelector('input[type=range]');if(rg)rg.oninput=()=>{s.vol=+rg.value;el.querySelector('.vv').textContent=s.vol+'%';el.querySelector('.stx span').textContent=s.file?`${s.file} · ${s.vol}%`:STEP.sfx[3]};
@@ -1355,11 +1356,13 @@ $('#hSndF').onclick=e=>{e.stopPropagation();closePops();const h=sel();const p=do
 const VIDS=[['intro.mp4','1:43','l','n_t10'],['door_open.mp4','0:06','v','n_t2'],['planet.mp4','0:12','l','n_t12'],['teapot_reel.mp4','0:20','v','n_t9']];
 window.__videoGrid=(pk,s,cb)=>videoGrid(pk,s,cb);
 function videoGrid(pk,s,cb){closePops();let pickV=s.file,vf='all';const g=document.createElement('div');g.className='vgrid vpick';const r=pk.getBoundingClientRect(),st=document.getElementById('stage').getBoundingClientRect(),k=st.width/1440;
-  const paint=()=>{g.innerHTML=`<div class="vh"><b>Choose a video</b><span>From Media</span></div><div class="vs"><label><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAENElEQVR4Xu2YTW7bRhTH/29IWpbdhW5Q3SDpCaoARZymi8jorrBrC8imgZzIJ6h7Asm13G4CyI4coDvLi8JygcLqCaqcoOoNXKCNKlmcVwytD44ikkNaRr3QD9BGJOfNf2bexzxgwYIFC/5PaB7Gf6ydZ12H8gQ8ACPDQGY0LgPvmEVb9K8vi8+/+HMe9vwkFlCunWYcJ70NxjMAObOJUVsy7b/8+vGR2fvRJBJwUL/IE2QFoI+jTXwIETquFN/NQ0gsAWrVbTu9R8CrwIkzOiBcec8ZGRCyQe9KosrLjbXdJIswwliAd2TsdAvqnE9BjAaRPE4Peq1CYf1m8kNqtdNM107lmOxnzHJ7+luA2teD9492p74zxVhAtd5sT0+eQI3UyqD0/Esz51TOLh3r2w+FJBdhJOCg3qxMHxuGKO1sPt43XSk/1ZNmCYyy/7+kxylSwOHb822WVPMbY9D6zuZaI8nkR/xQv8hL8Kk27oDWdwrxxhVRk2CJPX3yauXjGZnFCzUGQXNg4XBZ+VrUnPyEClCr7w+VxDhKemxmUdx4UiFB451kRta2V7dmvhxAqAB2UfJ/l1p1td2YB6IvtV0glvk44wYKKNfOsyAah0y1+qbRJg7fFD5XeeNs/A0h9/rtr8YJMlDA0pJeHrBl3cppwxBCaqVFV7rGuxAoQEp66Dd63f/7t9BZ3IJez0uQk01gV7MdKj7ooVdZDiFGJ2mmNGG38OgK4HGlSiDjSBQZRhU8qm3uEh7WT14JNSnHozAScJ8J9gHGX74jZLyliaFkNoJ9gHhcVTIhGzdDxqFcu8z4EyazfGf6faAA4dDv/kGcpY8+NR00LqlUV7vRkbWk2U4UhQTzJLkox3LdGbX8fHBdS4v7y+meFlbDCK1GqyfNS7AvofXc7Lwv5irjOzb94Ztku7j55BPTpQmNQmRDy760ZFVMBzbFtoVeX5Edy0aogH43dcy+BMOE/EH9l+D7cEwOf2q+IvCk+iR0ihufHccZJlSAypCWxVpFqroRqisRx8gs1Bh8janVtmNXu5GJ7MVXTxssoF0dCXz6/ZumJiwOw5XXbmOq2o27+orIK6VCxWnH6SmH1ossgSN03T1Tx1YOazlUETfNMA3VK+J/3ZzpWCOMBISKUAgccZ/OBnjfmi76vF4SVnLCxhaDQ49eEhHGAkZUTy7KYN0vNLzGFg0bWxza2GIp9yFUT3XS4YsrItIHpilurO0Sc8EfnfSzoDpx/ND7BXXlCB0IK7+z9bRkD5DTIh0jS8tWq/r6Z6NbWewd8HP45nybiVRYNb2AtAiisTL459jfwVMNr4GtnsXfiVsJGOF13CzkCOKBJLX6NxDoCsxXINEWA/fMu/8GkFTEXATMiyQiYvvAXaJ2aKZPhJQw90qAYqaIkCvmvRPgFwF4jt1YXr27Un7BggULbsd/QIq3Gb3Aoz4AAAAASUVORK5CYII=" width="12" height="12" alt=""><input placeholder="Search videos"></label></div><div class="vf">${[['all','All'],['l','Landscape'],['v','Vertical']].map(([v,t])=>`<button data-f="${v}" class="${vf===v?'on':''}">${t}</button>`).join('')}</div>
-   <div class="vi">${(window.__mList?__mList('v',VIDS):VIDS).filter(x=>vf==='all'||x[2]===vf).map(([n,d,o,t])=>`<button class="vt${pickV===n?' on':''}" data-v="${n}"><span class="bx">${o==='l'?`<img class="v" src="${__src(t)}" alt="" style="left:0;top:2px;width:136px;height:76px">`:`<img class="v" src="${__src(t)}" alt="" style="left:47px;top:2px;width:44px;height:78px">`}<span class="ty"><img src="${__src(o==='l'?'n_h_vl':'n_h_vv')}" width="10" height="10" alt=""></span><span class="du">${d}</span></span><p>${n}</p></button>`).join('')}</div>
+  const paint=()=>{const ALLV=(window.__mList?__mList('v',VIDS):VIDS),VV=ALLV.filter(x=>vf==='all'||x[2]===vf);g.innerHTML=`<div class="vh"><b>Choose a video</b><span>From Media</span></div><div class="vs" ${ALLV.length?"":"hidden"}><label><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAENElEQVR4Xu2YTW7bRhTH/29IWpbdhW5Q3SDpCaoARZymi8jorrBrC8imgZzIJ6h7Asm13G4CyI4coDvLi8JygcLqCaqcoOoNXKCNKlmcVwytD44ikkNaRr3QD9BGJOfNf2bexzxgwYIFC/5PaB7Gf6ydZ12H8gQ8ACPDQGY0LgPvmEVb9K8vi8+/+HMe9vwkFlCunWYcJ70NxjMAObOJUVsy7b/8+vGR2fvRJBJwUL/IE2QFoI+jTXwIETquFN/NQ0gsAWrVbTu9R8CrwIkzOiBcec8ZGRCyQe9KosrLjbXdJIswwliAd2TsdAvqnE9BjAaRPE4Peq1CYf1m8kNqtdNM107lmOxnzHJ7+luA2teD9492p74zxVhAtd5sT0+eQI3UyqD0/Esz51TOLh3r2w+FJBdhJOCg3qxMHxuGKO1sPt43XSk/1ZNmCYyy/7+kxylSwOHb822WVPMbY9D6zuZaI8nkR/xQv8hL8Kk27oDWdwrxxhVRk2CJPX3yauXjGZnFCzUGQXNg4XBZ+VrUnPyEClCr7w+VxDhKemxmUdx4UiFB451kRta2V7dmvhxAqAB2UfJ/l1p1td2YB6IvtV0glvk44wYKKNfOsyAah0y1+qbRJg7fFD5XeeNs/A0h9/rtr8YJMlDA0pJeHrBl3cppwxBCaqVFV7rGuxAoQEp66Dd63f/7t9BZ3IJez0uQk01gV7MdKj7ooVdZDiFGJ2mmNGG38OgK4HGlSiDjSBQZRhU8qm3uEh7WT14JNSnHozAScJ8J9gHGX74jZLyliaFkNoJ9gHhcVTIhGzdDxqFcu8z4EyazfGf6faAA4dDv/kGcpY8+NR00LqlUV7vRkbWk2U4UhQTzJLkox3LdGbX8fHBdS4v7y+meFlbDCK1GqyfNS7AvofXc7Lwv5irjOzb94Ztku7j55BPTpQmNQmRDy760ZFVMBzbFtoVeX5Edy0aogH43dcy+BMOE/EH9l+D7cEwOf2q+IvCk+iR0ihufHccZJlSAypCWxVpFqroRqisRx8gs1Bh8janVtmNXu5GJ7MVXTxssoF0dCXz6/ZumJiwOw5XXbmOq2o27+orIK6VCxWnH6SmH1ossgSN03T1Tx1YOazlUETfNMA3VK+J/3ZzpWCOMBISKUAgccZ/OBnjfmi76vF4SVnLCxhaDQ49eEhHGAkZUTy7KYN0vNLzGFg0bWxza2GIp9yFUT3XS4YsrItIHpilurO0Sc8EfnfSzoDpx/ND7BXXlCB0IK7+z9bRkD5DTIh0jS8tWq/r6Z6NbWewd8HP45nybiVRYNb2AtAiisTL459jfwVMNr4GtnsXfiVsJGOF13CzkCOKBJLX6NxDoCsxXINEWA/fMu/8GkFTEXATMiyQiYvvAXaJ2aKZPhJQw90qAYqaIkCvmvRPgFwF4jt1YXr27Un7BggULbsd/QIq3Gb3Aoz4AAAAASUVORK5CYII=" width="12" height="12" alt=""><input placeholder="Search videos"></label></div><div class="vf" ${ALLV.length?"":"hidden"}>${[['all','All'],['l','Landscape'],['v','Vertical']].map(([v,t])=>`<button data-f="${v}" class="${vf===v?'on':''}">${t}</button>`).join('')}</div>
+   ${!ALLV.length?`<div class="vempty"><span class="ic2"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTMiIGhlaWdodD0iMTMiIHZpZXdCb3g9IjAgMCAxMyAxMyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTMuMjUgMi43MDg1SDkuNzVDMTAuNjQ3NSAyLjcwODUgMTEuMzc1IDMuNDM2MDMgMTEuMzc1IDQuMzMzNVY4LjY2NjgzQzExLjM3NSA5LjU2NDI5IDEwLjY0NzUgMTAuMjkxOCA5Ljc1IDEwLjI5MThIMy4yNUMyLjM1MjU0IDEwLjI5MTggMS42MjUgOS41NjQyOSAxLjYyNSA4LjY2NjgzVjQuMzMzNUMxLjYyNSAzLjQzNjAzIDIuMzUyNTQgMi43MDg1IDMuMjUgMi43MDg1WiIgc3Ryb2tlLXdpZHRoPSIwLjk3NSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2U9IiMzQjgyRjYiLz48cGF0aCBkPSJNNS40MTc5NyA0Ljg3NUw4LjEyNjMgNi41TDUuNDE3OTcgOC4xMjVWNC44NzVaIiBzdHJva2Utd2lkdGg9IjAuOTc1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZT0iIzNCODJGNiIvPgo8L3N2Zz4K" width="20" height="20" alt=""></span><b>No videos in Media yet</b><span>Upload an MP4 here. It's added to Media too, so you can use it again.</span><button class="xbtn2 vup">Upload video</button></div>`:!VV.length?`<div class="vempty sm"><b>No ${vf==='l'?'landscape':'vertical'} videos</b><span>Try All, or upload one.</span><button class="xbtn2 vup">Upload video</button></div>`:''}
+   <div class="vi">${VV.map(([n,d,o,t])=>`<button class="vt${pickV===n?' on':''}" data-v="${n}"><span class="bx">${o==='l'?`<img class="v" src="${__src(t)}" alt="" style="left:0;top:2px;width:136px;height:76px">`:`<img class="v" src="${__src(t)}" alt="" style="left:47px;top:2px;width:44px;height:78px">`}<span class="ty"><img src="${__src(o==='l'?'n_h_vl':'n_h_vv')}" width="10" height="10" alt=""></span><span class="du">${d}</span></span><p>${n}</p></button>`).join('')}</div>
    <div class="vb"><button class="b36p" ${pickV?'':'disabled'}>Use video</button></div>`;
    g.querySelectorAll('.vf button').forEach(b=>b.onclick=()=>{vf=b.dataset.f;paint()});
    g.querySelectorAll('.vt').forEach(b=>b.onclick=()=>{pickV=b.dataset.v;paint()});
+   g.querySelectorAll('.vup').forEach(b=>b.onclick=e=>{e.stopPropagation();const fi=document.createElement('input');fi.type='file';fi.accept='video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm';fi.onchange=()=>{const f=fi.files[0];if(!f)return;if(window.__mediaAdd)__mediaAdd([{n:f.name,url:URL.createObjectURL(f),a:false,v:true}]);if(window.__renderMedia)__renderMedia();pickV=f.name;vf='all';paint();if(window.__toast)__toast(`${f.name} added to Media`)};fi.click()});
    g.querySelector('.vb button').onclick=()=>{s.file=pickV;closePops();cb?cb():renderSteps()}};
   paint();g.onclick=e=>e.stopPropagation();document.getElementById('stage').appendChild(g);
   const top=Math.min(Math.max(60,(r.top-st.top)/k-120),1100-g.offsetHeight-8);g.style.left='754px';g.style.top=top+'px'}
@@ -1374,7 +1377,7 @@ $('#scrim').onclick=e=>{if(e.target===$('#scrim'))closeModal()};
 $('#mImport').onclick=()=>{laptopImported=true;closeModal();tab='interactive';renderLib()};
 
 renderLib();renderHS();
-window.__LIB=LIB;window.__hsList=()=>hs;KIND.trigger={c:'#ff3b30',label:'Trigger'};window.__KIND=KIND;window.__sel=sel;window.__select=id=>select(id);window.__selId=()=>selId;window.__tab=()=>tab;window.__setTab=t=>{tab=t;renderLib()};window.__STEP=STEP;window.__nextId=()=>++uid;window.__tool=()=>tool;window.__panXY=()=>panXY;window.__renderInspNow=()=>{if(sel())renderInsp()};window.__hsSwap=f=>{if(f){if(!window.__hsSave)window.__hsSave=hs.splice(0,hs.length)}else if(window.__hsSave){hs.splice(0,hs.length,...window.__hsSave);window.__hsSave=null}selId=null;$('#insp').hidden=true;renderHS();renderLib()};
+window.__LIB=LIB;window.__renderSteps=renderSteps;window.__hsList=()=>hs;KIND.trigger={c:'#ff3b30',label:'Trigger'};window.__KIND=KIND;window.__sel=sel;window.__select=id=>select(id);window.__selId=()=>selId;window.__tab=()=>tab;window.__setTab=t=>{tab=t;renderLib()};window.__STEP=STEP;window.__nextId=()=>++uid;window.__tool=()=>tool;window.__panXY=()=>panXY;window.__renderInspNow=()=>{if(sel())renderInsp()};window.__hsSwap=f=>{if(f){if(!window.__hsSave)window.__hsSave=hs.splice(0,hs.length)}else if(window.__hsSave){hs.splice(0,hs.length,...window.__hsSave);window.__hsSave=null}selId=null;$('#insp').hidden=true;renderHS();renderLib()};
 }
 </script>
 <script>
@@ -1644,8 +1647,10 @@ function chainTo(i){const out=[];let p=FR.placed[i];while(p){out.unshift(p.n);co
 function renderCrumb(){let c=$('#scnCrumb');if(!c){c=document.createElement('div');c.id='scnCrumb';c.className='scrumb';stage.appendChild(c)}
  const v=window.__view?__view():'canvas';const show=FR.on&&FR.placed.length>1&&v==='canvas';c.hidden=!show;if(!show)return;
  const ch=chainTo(curI());c.style.left=(window.__stIsOpen&&__stIsOpen()?260:260)+'px';
- c.innerHTML=ch.map((n,i)=>i<ch.length-1?`<button data-n="${n}">${n}</button><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAYAAADFeBvrAAABYUlEQVR4Xu3YQU7CUBDG8Xm13UhMvIncQLmBNxCD7G2ke/aWpBcgcARuIDcQb4IxcdPSMc+FWkRbyPfeNGH+W0LbX6ZpB4g0TdM0TdOOJoOSDkaPC0N0ySZYbPK3eJ6N16hj7xMENEwmfeZy9nViw6sif+9JoIJ99I1j0w2j06f+/fi88XdAQSZkuxulz0TcrVyXwKRgEyqKkx6RWVVAApOCgeZZvG4DCgaytQEFBbUBBQdJo5yAJFHOQFIopyAJlHOQb5QXUBMUaPPxB6pDDR7SGwTK24S+eyVDDNsht3N24F3Z7TsKO0smuvj5OTO9TCdJdbE9MG8T+g9ztgmvDrz+X3kB1WGyLIb9unUO8omxOQX5xjgFSWCcgaQwTkCSGDhIGgMFtQEDBf21AdiXJvI9Uxfksf35z+mOdcY3Bjqh7d1MAmODLafDJJ2VJV8HAS87eXTr8zbTNE3TNE070j4Ay8IJiRxA6YAAAAAASUVORK5CYII=" width="13" height="13" alt="">`:`<b>${n}</b>`).join('');
- c.querySelectorAll('button').forEach(b=>b.onclick=()=>goScene(b.dataset.n))}
+ /* scene switcher: one dropdown with every scene layer */
+ const cn=ch[ch.length-1],cs=SC.find(x=>x.n===cn),th=cs?(cs.empty?window.__EMPTYPH:__src(cs.t)):'';
+ c.innerHTML=`<button class="xcdd" aria-haspopup="menu" data-tip="Scene layers" data-tipd="Jump to any scene layer in this game."><img class="xt" src="${th}" alt=""><b>${cn}</b><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>`;
+ c.querySelector('.xcdd').onclick=e=>{e.stopPropagation();if(window.__crumbMenu)__crumbMenu(e.currentTarget,FR.placed.map((p,i)=>{const d=chainTo(i).length-1,s2=SC.find(x=>x.n===p.n);return{n:p.n,d,th:s2?(s2.empty?window.__EMPTYPH:__src(s2.t)):'',cur:i===curI(),empty:!!p.empty,par:chainTo(i).slice(0,-1).join(' › ')}}),goScene)}}
 function goScene(n){const i=FR.placed.findIndex(p=>p.n===n);if(i<0)return;FR.cur=i;if(window.__setView&&window.__view&&__view()!=='canvas')__setView('canvas');
  const sid=document.querySelector('#hsLayer .hs.sel');if(sid&&window.__selectHS)__selectHS(-1);renderCanvas();if(window.__renderHS)__renderHS();syncTree(false,true);renderNodes()}
 window.__goScene=goScene;window.__hsOff=h=>FR.on&&!!h.scene&&h.scene!==curN();
@@ -1653,7 +1658,7 @@ $('#portals').addEventListener('dblclick',e=>{const p=e.target.closest('.portal'
 function sceneBox(){const tr=($('#pan').style.transform.match(/-?[\d.]+/g)||[0,0]).map(Number),dx=tr[0]||0,dy=tr[1]||0,s=shift();return{l:410+dx+s,t:200+dy,r:1150+dx+s,b:840+dy}}
 /* ---------- drag a scene tile ---------- */
 window.__EMPTYN='Untitled scene layer';
-window.__EMPTYPH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000"><rect width="1600" height="1000" fill="#0d1117"/><rect x="40" y="40" width="1520" height="920" rx="24" fill="none" stroke="#334155" stroke-width="4" stroke-dasharray="24 18"/><circle cx="800" cy="440" r="56" fill="#1e293b"/><path d="M800 412v56M772 440h56" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/><text x="800" y="560" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="44" font-weight="600" text-anchor="middle">No scene art yet</text><text x="800" y="620" fill="#64748b" font-family="system-ui,sans-serif" font-size="30" text-anchor="middle">Assign a scene in the properties panel, or drag one from Scenes</text></svg>');
+window.__EMPTYPH='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000"><rect width="1600" height="1000" fill="#0d1117"/><rect x="40" y="40" width="1520" height="920" rx="24" fill="none" stroke="#334155" stroke-width="4" stroke-dasharray="24 18"/><circle cx="800" cy="500" r="90" fill="#1e293b"/><path d="M800 455v90M755 500h90" stroke="#94a3b8" stroke-width="10" stroke-linecap="round"/></svg>');
 const rerenderAll=()=>{syncTree(true);renderCanvas();if(window.__renderHS)__renderHS();renderScn();if(window.__renderNodes)__renderNodes()};
 window.__hasEmpty=()=>FR.placed.some(p=>p.empty);
 window.__addEmpty=after=>{if(FR.placed.some(p=>p.empty))return false;const n=__EMPTYN;if(!SC.some(x=>x.n===n))SC.push({n,t:__EMPTYPH,ft:__EMPTYPH,url:__EMPTYPH,mb:0,empty:true});let i=FR.placed.findIndex(p=>p.n===after);if(i<0)i=FR.placed.length-1;FR.placed.splice(i+1,0,{n,x:780,y:520,parent:after,empty:true});FR.newN=n;rerenderAll();return true};
@@ -1958,7 +1963,7 @@ const chars=()=>{const c=window.__chars||[];return c.some(x=>x.n==='Jesse')?c:[J
 const cimg=(c,s)=>window.__charImg?__charImg(c,s):'';
 let cur=null;
 const sw=(on,lbl)=>`<button class="sw${on?' on':''}" role="switch" aria-checked="${on}" aria-label="${lbl}"></button>`;
-const endBlk=(s,what)=>`<div class="nsec"><h4>End game</h4><div class="egr"><div><b>Ends the game</b><span>After this ${what}, the game ends.</span></div>${sw(s.end,'Ends the game')}</div></div>`;
+/* End game is its own step now, so no “Ends the game” toggle inside other steps */const endBlk=()=>'';
 function nsub(s){const n=s.lines.length;return`${s.char||'No character'} › ${s.state||'No state'} · ${n} line${n===1?'':'s'}`}
 function narHTML(s){const C=chars(),c=C.find(x=>x.n===s.char),st=c&&c.states.find(x=>x.n===s.state),n=s.lines.length;
  return`<div class="ncard"><div class="hdr2"><span class="num">1</span><span class="ti"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAACsElEQVR4Xu2ZXW7aQBDH/2Ov+XyhN+gNSm/ADdooDw1UVTlApIBKVEWqFPpQtUr6QU+Q5iGCN3KD5AjkBKEnCJUiRXzYU20olDbA2mghxtmf5Bfbszt/zY49swsYDAaDwWAwGJYD+Rn25OA6a7l2xs+790XMTVxuvqOfqvmVgutfborw7CPVQGGACKWtSuz7PF8spaOeeK18JySwh+cqV9SCI4YIoocZLXLdchCbpSPsGoAnfucJJJiATn4vee538FVQP+xfAex7qge3pI3gqGMiHHVMhKNOoP+wX+qHNznAylkeWi/exk8n7Y6qnImnu0V5L96NN/8v+OfZ6kD7km4c9GqAfQbQvmdRs/G5N2486h/5cTI9uCRY3+TVjfdbJx+usyMh82x1oVWwFMSEnUnnmFFsfOJh6Sd6VQaP20wCMrZw9uUjpa0mtAr27P7Unpl58Gjor3XnORPd3lPb6kGr4JTjtBn4twlntPN7zm39zeA7dThbzg/5TGWrC62CN8rUIeHkCNQaOkjnlHDGPWphN1aDRVUCdeQFULVQoWP5pspWF9q/0vkytQE8neVg/o3zHoC87qCy1YHWCK8DRnDUMRGOOibCUefBRVh74SFpfO3tsKs+BdABAVn/m7TQK1j2uol0r8YuVnY8wwH2pCXaIizbO4jeKUC+TwGWgCxr56JFsNylIAyajGGr9xda2SkFMzrxlKguXfCffK1NLi3ZCfWBjVe7w7YwTCwc4Vn5ysBFLCmebW2rD6fvg4UEz8pXBh93RaxU2Ja9bjgJLHhWvnpkl15W7Lmn72EgkGAmZAn22dR8rdihy9dpBBIsdxknBwl7vk5j4dJymK9ObjOkH6dZBIrwiHXJ10WX9K+R4fj/uib5uphgIUpw+1fsUSaWEqWw/l8NBoPBYDCEn9+PYfS4sS/v1AAAAABJRU5ErkJggg==" width="14" height="14" alt=""></span><div><b>Narrative</b><span>${esc(nsub(s))}</span></div><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHZpZXdCb3g9IjAgMCAxNCAxNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTMuNSA4Ljc1TDcgNS4yNUwxMC41IDguNzUiIHN0cm9rZS13aWR0aD0iMS4wNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2U9IiM5NEEzQjgiLz4KPC9zdmc+Cg==" width="14" height="14" alt=""><button class="ndel" aria-label="Delete step"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTMiIGhlaWdodD0iMTMiIHZpZXdCb3g9IjAgMCAxMyAxMyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEuNjI1IDMuMjUwMDhIMTEuMzc1TTQuMzMzMzMgMy4yNTAwOFYyLjE2Njc1SDguNjY2NjdWMy4yNTAwOE0zLjI1IDMuMjUwMDhMMy43OTE2NyAxMC44MzM0SDkuMjA4MzNMOS43NSAzLjI1MDA4IiBzdHJva2Utd2lkdGg9IjAuOTc1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZT0iIzY0NzQ4QiIvPgo8L3N2Zz4K" width="13" height="13" alt=""></button></div>
@@ -1982,15 +1987,15 @@ const fillDef=st=>{if(st.k==='trivia'&&!st.q)Object.assign(st,{q:[{t:'',a:['',''
 window.__stepEditor=(root,s,cb)=>{fillDef(s);root.innerHTML=s.k==='trivia'?triHTML(s):popHTML(s);root.classList.add('xed');const rr=()=>{window.__stepEditor(root,s,cb);if(cb)cb()};wire(s,root,rr)};
 function render(){const P=$('#nsp');if(!cur){P.hidden=true;window.__nspOpen=false;if(window.__place)__place();return}
  const s=NSX()[cur];P.hidden=false;window.__nspOpen=true;if(window.__stIsOpen&&__stIsOpen()&&window.__closeST)__closeST();if(window.__place)__place();
- let h='';
- if(s.k==='narrative')h=narHTML(s);
- else{h=`<div class="nsph"><p>Step</p><div><b>${TITLE[s.k]}</b>${s.k==='trivia'?'':'<img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHZpZXdCb3g9IjAgMCAxNCAxNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTcgMTEuNjY2NUgxMi4yNSIgc3Ryb2tlLXdpZHRoPSIxLjA1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZT0iIzk0QTNCOCIvPgo8cGF0aCBkPSJNOS42MjUgMi4wNDE2NEM5Ljg1NzA2IDEuODA5NTcgMTAuMTcxOCAxLjY3OTIgMTAuNSAxLjY3OTJDMTAuODI4MiAxLjY3OTIgMTEuMTQyOSAxLjgwOTU3IDExLjM3NSAyLjA0MTY0QzExLjYwNzEgMi4yNzM3IDExLjczNzQgMi41ODg0NSAxMS43Mzc0IDIuOTE2NjRDMTEuNzM3NCAzLjI0NDgyIDExLjYwNzEgMy41NTk1NyAxMS4zNzUgMy43OTE2NEw0LjA4MzMzIDExLjA4MzNMMS43NSAxMS42NjY2TDIuMzMzMzMgOS4zMzMzTDkuNjI1IDIuMDQxNjRaIiBzdHJva2Utd2lkdGg9IjEuMDUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlPSIjOTRBM0I4Ii8+Cjwvc3ZnPgo=" width="14" height="14" alt="">'}</div></div>`;
+ let h=window.__nspHead?__nspHead(cur,s,TITLE[s.k]||s.k):'';
+ if(s.k==='narrative')h+=narHTML(s);
+ else{if(!window.__nspHead)h=`<div class="nsph"><p>Step</p><div><b>${TITLE[s.k]}</b>${s.k==='trivia'?'':'<img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTQiIGhlaWdodD0iMTQiIHZpZXdCb3g9IjAgMCAxNCAxNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTcgMTEuNjY2NUgxMi4yNSIgc3Ryb2tlLXdpZHRoPSIxLjA1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZT0iIzk0QTNCOCIvPgo8cGF0aCBkPSJNOS42MjUgMi4wNDE2NEM5Ljg1NzA2IDEuODA5NTcgMTAuMTcxOCAxLjY3OTIgMTAuNSAxLjY3OTJDMTAuODI4MiAxLjY3OTIgMTEuMTQyOSAxLjgwOTU3IDExLjM3NSAyLjA0MTY0QzExLjYwNzEgMi4yNzM3IDExLjczNzQgMi41ODg0NSAxMS43Mzc0IDIuOTE2NjRDMTEuNzM3NCAzLjI0NDgyIDExLjYwNzEgMy41NTk1NyAxMS4zNzUgMy43OTE2NEw0LjA4MzMzIDExLjA4MzNMMS43NSAxMS42NjY2TDIuMzMzMzMgOS4zMzMzTDkuNjI1IDIuMDQxNjRaIiBzdHJva2Utd2lkdGg9IjEuMDUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlPSIjOTRBM0I4Ii8+Cjwvc3ZnPgo=" width="14" height="14" alt="">'}</div></div>`;
   if(s.k==='trivia')h+=triHTML(s);
   if(s.k==='video')h+=`<div class="nsec"><h4>Video</h4><p class="lbl10">Video file</p><div style="position:relative"><button class="dz vpk"><span class="sb"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTMiIGhlaWdodD0iMTMiIHZpZXdCb3g9IjAgMCAxMyAxMyIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTMuMjUgMi43MDg1SDkuNzVDMTAuNjQ3NSAyLjcwODUgMTEuMzc1IDMuNDM2MDMgMTEuMzc1IDQuMzMzNVY4LjY2NjgzQzExLjM3NSA5LjU2NDI5IDEwLjY0NzUgMTAuMjkxOCA5Ljc1IDEwLjI5MThIMy4yNUMyLjM1MjU0IDEwLjI5MTggMS42MjUgOS41NjQyOSAxLjYyNSA4LjY2NjgzVjQuMzMzNUMxLjYyNSAzLjQzNjAzIDIuMzUyNTQgMi43MDg1IDMuMjUgMi43MDg1WiIgc3Ryb2tlLXdpZHRoPSIwLjk3NSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2U9IiMzQjgyRjYiLz48cGF0aCBkPSJNNS40MTc5NyA0Ljg3NUw4LjEyNjMgNi41TDUuNDE3OTcgOC4xMjVWNC44NzVaIiBzdHJva2Utd2lkdGg9IjAuOTc1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZT0iIzNCODJGNiIvPgo8L3N2Zz4K" width="16" height="16" alt=""></span><span class="nm">${esc(s.file||'No video chosen')}</span><span class="lb">${s.file?'Change':'Choose from Media'}</span></button></div></div>`+endBlk(s,'video');
   if(s.k==='sfx')h+=`<div class="nsec"><h4>Sound</h4><p class="lbl10">Sound file</p><div style="position:relative"><button class="dz spk2"><span class="sb"><img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTIuNjY3OTcgOC4wMDAxNkg0LjAwMTNNNS4zMzQ2NCA1LjMzMzVWMTAuNjY2OE04LjAwMTMgMy4zMzM1VjEyLjY2NjhNMTAuNjY4IDYuMDAwMTZWMTAuMDAwMk0xMy4zMzQ2IDcuMzMzNVY4LjY2NjgzIiBzdHJva2Utd2lkdGg9IjEuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2U9IiM5NEEzQjgiLz4KPC9zdmc+Cg==" width="16" height="16" alt=""></span><span class="nm">${esc(s.file||'No sound chosen')}</span><span class="lb">${s.file?'Change':'Choose from Media'}</span></button></div><p class="lbl10">Volume</p><div class="vrow"><input type="range" min="0" max="100" value="${s.vol}" aria-label="Volume"><span>${s.vol}%</span></div></div>`+endBlk(s,'sound');
-  if(['minigame','unlock','collect','endgame'].includes(s.k))h+=`<div class="nsec"><p class="lbl10">This step is set up from its layer’s Sequence panel on the Canvas.</p></div>`;
+  if(['minigame','unlock','collect','endgame'].includes(s.k))h+=`<div class="nsec xed2"></div>`;
   if(s.k==='popup')h+=popHTML(s)+endBlk(s,'pop-up');}
- P.innerHTML=h;wire(s);renderNarView()}
+ P.innerHTML=h;wire(s);{const x2=P.querySelector('.xed2');if(x2&&window.__stepEditor2)__stepEditor2(x2,s,()=>{render();if(window.__renderSteps)try{__renderSteps()}catch(e){}})}renderNarView()}
 function setSub(){const node=nodeEl(cur);if(!node)return;const s=NSX()[cur];const ps=node.querySelectorAll('p');if(ps[1]&&s.k==='narrative')ps[1].textContent=(DELS[cur]?'Narrative · '+s.lines.length+' line'+(s.lines.length===1?'':'s'):'Narrative · '+nsub(s))}
 function wire(s,P=$('#nsp'),rr=render){
  P.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{if(b.getAttribute('aria-label')==='Answer feedback')s.fb=!s.fb;else s.end=!s.end;rr()});
@@ -2595,6 +2600,60 @@ body.xscmode #scnTiles .sctile:not(.xscused) .th,body.xscmode #scnTiles .sctile:
 body.xscmode #scnTiles .sctile:not(.xscused):hover .th,body.xscmode #scnTiles .sctile:not(.xscused):hover .thumb{outline:2px solid #3b82f6}
 body.xscmode #scnTiles .sctile.xscused{opacity:.4;cursor:not-allowed}
 #freshNodes .xdrophot [data-name="Card"]{outline:2px solid #3b82f6;outline-offset:2px}
+/* scene switcher */
+.scrumb .xcdd{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 6px;border:1px solid #2b313a;border-radius:6px;background:#161b22;color:#f8fafc;cursor:pointer}
+.scrumb .xcdd:hover{border-color:#475569}
+.scrumb .xcdd .xt{width:24px;height:24px;border-radius:4px;object-fit:cover;background:#0d1117}
+.scrumb .xcdd b{font-size:14px;font-weight:600;color:#60a5fa;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.scrumb .xcdd svg{color:#94a3b8}
+.scrumb:has(.xcdd){padding:0;border:0;background:none}
+.scrumb .xcdd:hover{text-decoration:none}
+/* step panel header */
+#nsp .nsphx{padding:14px 16px;gap:10px;border-bottom:1px solid #2b313a;display:flex;flex-direction:column}
+#nsp .nsphx .xlh{display:flex;align-items:center;justify-content:space-between}
+.xtag.stp{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px 0 4px;border-radius:4px;border:1px solid #475569;font-size:11px;font-weight:500;color:#f8fafc}
+.xtag.stp .si{width:16px;height:16px;border-radius:3px;display:flex;align-items:center;justify-content:center}
+#nsp .nsphx .gtitle{font-size:18px;font-weight:600;color:#f8fafc}
+#nsp .xown{font-size:11px;color:#94a3b8;margin:-4px 0 0}
+#nsp .nsphx .xclose{color:#94a3b8;display:flex}
+/* video picker empty state */
+.vgrid .vempty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:28px 24px 24px}
+.vgrid .vempty .ic2{width:44px;height:44px;border-radius:10px;background:#0d1117;border:1px solid #2b313a;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.vgrid .vempty b{font-size:13px;font-weight:600;color:#f8fafc}.vgrid .vempty span{font-size:12px;color:#94a3b8;max-width:280px;line-height:16px}
+.vgrid .vempty .xbtn2{margin-top:8px;height:30px;padding:0 14px;font-size:12px}
+.vgrid .vempty.sm{padding:18px 24px}
+/* scene switcher: white text, tidy rows */
+.scrumb .xcdd b{color:#f8fafc}
+.xm.xscm .xl button{display:grid;grid-template-columns:28px 1fr 14px;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:6px 12px;text-align:left}
+.xm.xscm .xl button .xt{grid-row:1/3;width:28px;height:28px;border-radius:4px;object-fit:cover}
+.xm.xscm .xl button>span:not(.xn):not(.xck){font-size:13px;font-weight:500;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:2}
+.xm.xscm .xl button .xn{grid-column:2;grid-row:2;font-size:11px;color:#64748b;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xm.xscm .xl button .xck{grid-column:3;grid-row:1/3;margin:0!important}
+#nsp .nsphx~.ncard{border:0;background:none;margin:0;border-radius:0}
+#nsp .nsphx~.ncard>.hdr2{display:none}
+.xm.xscm .xl button{row-gap:1px;line-height:16px}
+#nsp .nsphx~.ncard .nb{padding:14px 16px}
+/* step editors: mini game / unlock / collect / end game */
+.xed2in{display:flex;flex-direction:column;gap:6px;padding:12px}
+#nsp .xed2 .xed2in{padding:0}
+#nsp .xed2{padding:14px 16px}
+.xl10{font-size:11px;font-weight:600;color:#94a3b8}
+.xh11{font-size:11px;color:#64748b;line-height:15px}
+.xdd{display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0 10px 0 12px;border:1px solid #2b313a;border-radius:4px;background:#0d1117;color:#f8fafc;font:400 13px Geist,system-ui,sans-serif;text-align:left;cursor:pointer}
+.xdd:hover{border-color:#475569}.xdd .ph{color:#64748b}
+.xseg{display:flex;padding:3px;border:1px solid #2b313a;border-radius:4px;background:#0d1117}
+.xseg button{flex:1;height:30px;border-radius:3px;background:none;border:0;color:#94a3b8;font:500 12px Geist,system-ui,sans-serif;cursor:pointer}
+.xseg button.on{background:#1f2630;color:#f8fafc}
+.xtgrow{display:flex;align-items:center;gap:10px;margin-top:10px}.xtgrow>div{flex:1;display:flex;flex-direction:column;gap:2px}
+.xtgrow b{font-size:12px;font-weight:600;color:#f8fafc}.xtgrow span{font-size:10px;color:#64748b}
+.xsw{width:40px;height:22px;border-radius:11px;background:#334155;border:0;position:relative;cursor:pointer;flex:none;padding:0}
+.xsw i{position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.xsw.on{background:#38bdf8}.xsw.on i{left:21px}
+.xtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.xtwo>div{display:flex;flex-direction:column;gap:6px}
+.xtwo .xtin{height:36px;padding:0 10px;border:1px solid #2b313a;border-radius:4px;background:#0d1117;color:#f8fafc;font:400 13px Geist,system-ui,sans-serif;width:100%}
+.xcempty3{top:50%;transform:translateY(-50%)}
+.xcempty3 .xrowb{display:flex;gap:8px;align-items:center}
+.xcempty3 .xsecb{height:36px;padding:0 14px;font-size:13px;font-weight:500;background:none}
 
 </style>
 <script>
@@ -2697,7 +2756,7 @@ X.menu=(items,x,y,o={})=>{if(!o.keep)X.closeMenus();const m=document.createEleme
  m.addEventListener('pointerdown',e=>e.stopPropagation());
  return m};
 /* searchable list menu (target picker etc.) */
-X.listMenu=(rows,x,y,o={})=>{X.closeMenus();const m=document.createElement('div');m.className='xm';m.style.width=(o.w||300)+'px';
+X.listMenu=(rows,x,y,o={})=>{X.closeMenus();const m=document.createElement('div');m.className='xm'+(o.cls?' '+o.cls:'');m.style.width=(o.w||300)+'px';
  m.innerHTML=`${o.search!==false?`<label class="xs">${I('search',13,'color:#64748b')}<input placeholder="${esc(o.ph||'Search…')}" aria-label="Search"></label>`:''}<div class="xl"></div>`;
  const L=m.querySelector('.xl'),q=m.querySelector('input');
  const paint=()=>{const v=q?q.value.trim().toLowerCase():'';const f=rows.filter(r=>!v||(r.label+' '+(r.sublabel||'')).toLowerCase().includes(v));
@@ -2852,20 +2911,22 @@ const clone=(h,dx=16)=>{const n=JSON.parse(JSON.stringify(h));n.id=__nextId();n.
 X.L={
  copy(h){clip=JSON.parse(JSON.stringify(h));toast(`${esc(h.name)} copied`)},
  paste(){if(!clip)return;const n=clone(clip,24);clip.x+=24;clip.y+=24;X.hs().push(n);__select(n.id);toast(`${esc(n.name)} pasted`)},
- dup(h){const n=clone(h);X.hs().push(n);__select(n.id);toast(`${esc(h.name)} duplicated`,{undo:X.undo})},
+ dup(h){const n=clone(h);
+  /* a duplicated hidden object is a new hidden object: its own name and its own slot in the game list (not a ×2 count) */
+  if(h.kind==='hidden'||h.kind==='inventory'){const names=new Set(X.hs().map(x=>x.name));let nm=h.name.replace(/_copy\d*$/,'')+'_copy',k=2;while(names.has(nm))nm=h.name.replace(/_copy\d*$/,'')+'_copy'+(k++);n.name=nm;
+   if(window.__up&&__up[h.kind]){const U=__up[h.kind];const o=U.find(x=>x[0]===h.name);const src=o?o[1]:(window.__src?__src(h.img):h.img);if(!U.some(x=>x[0]===nm))U.unshift(o?[nm,...o.slice(1)]:[nm,src,'—'])}
+   if(h.kind==='hidden'&&X.glAdd){X.glAdd(nm,(X.LI[h.name]||{}).src||(window.__src?__src(h.img):h.img));if(X.renderGL)X.renderGL()}
+   if(window.__renderLib)__renderLib()}
+  X.hs().push(n);__select(n.id);toast(`${esc(h.name)} duplicated as ${esc(n.name)}`,{undo:X.undo})},
  order(h,a){const hs=X.hs(),i=hs.indexOf(h);hs.splice(i,1);const j=a==='front'?hs.length:a==='back'?0:a==='fwd'?Math.min(hs.length,i+1):Math.max(0,i-1);hs.splice(j,0,h);rerender();toast({front:'Brought to front',fwd:'Brought forward',bwd:'Sent backward',back:'Sent to back'}[a])},
  flip(h,ax){h[ax]=!h[ax];rerender();toast(ax==='fx'?'Flipped horizontally':'Flipped vertically')},
  scale(h,p){p=Math.max(10,Math.min(400,Math.round(p)));const cur=h.sc||100,bw=h.w*100/cur,bh=h.h*100/cur,cx=h.x+h.w/2,cy=h.y+h.h/2;h.sc=p;h.w=bw*p/100;h.h=bh*p/100;h.x=cx-h.w/2;h.y=cy-h.h/2;rerender()},
  opacity(h,p){h.op=Math.max(0,Math.min(100,Math.round(p)));rerender()},
  del(h){const hs=X.hs();hs.splice(hs.indexOf(h),1);__select(null);toast(`${esc(h.name)} deleted`,{undo:X.undo})}
 };
-X.layerMenu=(h,x,y)=>{const op=h.op==null?100:h.op,sc=h.sc||100;
- X.menu([{label:'Copy',icon:'copy',k:'⌘C',on:()=>X.L.copy(h)},{label:'Paste',icon:'paste',k:'⌘V',disabled:!clip,on:()=>X.L.paste()},{label:'Duplicate',icon:'dup',k:'⌘D',on:()=>X.L.dup(h)},'-',
-  {label:'Order',icon:'order',sub:[{label:'Bring to front',k:'⇧⌘]',on:()=>X.L.order(h,'front')},{label:'Bring forward',k:'⌘]',on:()=>X.L.order(h,'fwd')},{label:'Send backward',k:'⌘[',on:()=>X.L.order(h,'bwd')},{label:'Send to back',k:'⇧⌘[',on:()=>X.L.order(h,'back')}],subw:240},
-  {label:'Mirror',icon:'fliph',sub:[{label:'Flip horizontal',k:'⇧H',check:!!h.fx,on:()=>X.L.flip(h,'fx')},{label:'Flip vertical',k:'⇧V',check:!!h.fy,on:()=>X.L.flip(h,'fy')}],subw:230},
-  {label:'Scale',icon:'scale',sub:[50,100,150,200].map(p=>({label:p+'%',check:sc===p,on:()=>X.L.scale(h,p)})).concat(['-',{label:'Custom…',on:()=>X.ltbOpen('scale')}]),subw:170},
-  {label:'Opacity',icon:'opacity',sub:[[100,'0'],[75,''],[50,'5'],[25,'']].map(([p,kk])=>({label:p+'%',k:kk,check:op===p,on:()=>X.L.opacity(h,p)})).concat(['-',{label:'Custom…',on:()=>X.ltbOpen('opacity')}]),subw:170},'-',
-  {label:'Delete',icon:'trash',red:true,k:'⌫',on:()=>X.L.del(h)}],x,y,{w:250})};
+/* layer menu (⋯ and right-click): the layer toolbar already covers scale, opacity, duplicate, order and mirror */
+X.layerMenu=(h,x,y)=>{X.menu([{label:'Copy',icon:'copy',k:'⌘C',on:()=>X.L.copy(h)},{label:'Paste',icon:'paste',k:'⌘V',disabled:!clip,on:()=>X.L.paste()},'-',
+  {label:'Delete',icon:'trash',red:true,k:'⌫',on:()=>X.L.del(h)}],x,y,{w:220})};
 {const hl=$('#hsLayer');const open=e=>{const el=e.target.closest('.hs');if(!el)return;e.preventDefault();e.stopImmediatePropagation();const id=+el.dataset.id;if(__selId()!==id)__select(id);const p=toSt(e.clientX,e.clientY);X.layerMenu(H(id),p.x+4,p.y+4)};
  hl.addEventListener('contextmenu',open,true);hl.addEventListener('dblclick',open,true)}
 document.addEventListener('keydown',e=>{if(!X.inEditor()||X.typing()||X.view()!=='canvas')return;const h=sel();const m=e.metaKey||e.ctrlKey;
@@ -2894,10 +2955,8 @@ document.addEventListener('keydown',e=>{if(!X.inEditor()||X.typing()||X.view()!=
  $('#stCanvas').addEventListener('pointerdown',e=>{if(!e.target.closest('.sths')){stSel=null;stApply()}});
  const stAct={get:()=>stP(stSel),scale:p=>{stP(stSel).sc=Math.max(10,Math.min(400,Math.round(p)));stApply()},opacity:p=>{stP(stSel).op=Math.max(0,Math.min(100,Math.round(p)));stApply()},
   flip:ax=>{const p=stP(stSel);p[ax]=!p[ax];toast(ax==='fx'?'Flipped horizontally':'Flipped vertically')},dup:()=>toast(`${esc(stSel)} duplicated`),copy:()=>toast(`${esc(stSel)} copied`),order:a=>toast({front:'Brought to front',fwd:'Brought forward',bwd:'Sent backward',back:'Sent to back'}[a]),
-  menu:(x,y)=>{const p=stP(stSel);X.menu([{label:'Copy',icon:'copy',k:'⌘C',on:()=>stAct.copy()},{label:'Duplicate',icon:'dup',k:'⌘D',on:()=>stAct.dup()},'-',
-   {label:'Order',icon:'order',sub:['front','fwd','bwd','back'].map(a=>({label:{front:'Bring to front',fwd:'Bring forward',bwd:'Send backward',back:'Send to back'}[a],on:()=>stAct.order(a)})),subw:220},
-   {label:'Mirror',icon:'fliph',sub:[{label:'Flip horizontal',k:'⇧H',check:p.fx,on:()=>stAct.flip('fx')},{label:'Flip vertical',k:'⇧V',check:p.fy,on:()=>stAct.flip('fy')}],subw:220},
-   {label:'Scale',icon:'scale',sub:[50,100,150,200].map(v=>({label:v+'%',check:p.sc===v,on:()=>stAct.scale(v)})),subw:160},{label:'Opacity',icon:'opacity',sub:[100,75,50,25].map(v=>({label:v+'%',check:p.op===v,on:()=>stAct.opacity(v)})),subw:160}],x,y,{w:250})}};
+  menu:(x,y)=>{const hh=X.hs().find(z=>z.name===stSel);X.menu([{label:'Copy',icon:'copy',k:'⌘C',on:()=>stAct.copy()},{label:'Paste',icon:'paste',k:'⌘V',disabled:true},'-',
+   {label:'Delete',icon:'trash',red:true,k:'⌫',disabled:!hh,on:()=>{if(hh)X.L.del(hh)}}],x,y,{w:220})}};
  const hsAct=()=>{const h=sel();return h&&{get:()=>({sc:h.sc||100,op:h.op==null?100:h.op,fx:!!h.fx,fy:!!h.fy}),scale:p=>X.L.scale(sel(),p),opacity:p=>X.L.opacity(sel(),p),flip:ax=>X.L.flip(sel(),ax),dup:()=>X.L.dup(sel()),copy:()=>X.L.copy(sel()),order:a=>X.L.order(sel(),a),menu:(x,y)=>X.layerMenu(sel(),x,y)}};
  let target=null,popK=null;
  const openPop=kk=>{if(!target)return;popK=kk;const isS=kk==='scale',g=target.get(),v=isS?g.sc:g.op,max=isS?400:100,min=isS?10:0,pre=isS?[50,100,150,200]:[25,50,75,100];
@@ -3045,16 +3104,16 @@ X.openScene=(name,thumb)=>{const S=X.SCN[name]||(X.SCN[name]={name,img:thumb,mus
  <div class="sec"><div class="xlh" style="justify-content:space-between"><p class="h14">Background music <span style="font-weight:400;font-size:12px;color:#64748b;margin-left:4px">Optional</span></p><span class="xinfo" data-tip="Background music" data-tipd="Replaces the current music when players enter this layer. Leave empty to keep the current music. M4A.">${I('info',14)}</span></div>
   <div class="fld"><p class="lbl10">Music · M4A</p><button class="dz" data-a="mus"><span class="sb">${S.music?`<span class="xplay" data-a="play" style="width:24px;height:24px">${I('play',10)}</span>`:'<img class="ic" src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTIuNjY3OTcgOC4wMDAxNkg0LjAwMTNNNS4zMzQ2NCA1LjMzMzVWMTAuNjY2OE04LjAwMTMgMy4zMzM1VjEyLjY2NjhNMTAuNjY4IDYuMDAwMTZWMTAuMDAwMk0xMy4zMzQ2IDcuMzMzNVY4LjY2NjgzIiBzdHJva2Utd2lkdGg9IjEuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2U9IiM5NEEzQjgiLz4KPC9zdmc+Cg==" width="16" height="16" alt="">'}</span><span class="nm">${S.music?esc(S.music):'No music chosen'}</span><span class="lb">${S.music?'Change':'Choose from Media'}</span></button>${S.music?'<button class="xlink" data-a="rmm">Remove music</button>':''}</div>
   <div class="xvrow"><span class="lbl" style="font-size:12px">Volume</span><input type="range" min="0" max="100" value="${S.vol}" aria-label="Volume"></div></div>
- <div class="sec seqx"><p class="h14">Sequence</p><p class="sub">When the player zooms in</p>${S.steps.length?`<div class="xscnl">${S.steps.map((s,i)=>{const t=ST[s]||[s,'m_narrative','rgba(139,127,255,.18)'];return`<div style="padding:8px;background:#161b22;border:1px solid #2b313a;border-radius:4px"><span style="width:18px;color:#64748b;font-size:11px">${i+1}</span><span class="stile" style="width:24px;height:24px;border-radius:4px;display:flex;align-items:center;justify-content:center;background:${t[2]}"><img src="${__A[(t[1])+'.svg']||'assets/'+(t[1])+'.svg'}" width="13" height="13" alt=""></span><b style="flex:1;font-weight:600">${esc(t[0])}</b><button data-del="${i}" aria-label="Remove step" style="color:#94a3b8;display:flex;padding:4px">${I('trash',13)}</button></div>`}).join('')}</div>`:`<div class="empty"><b>No steps yet</b><span>Add a narrative, mini game or trivia to play on zoom-in.</span></div>`}
-  <button class="addstep" data-a="add" style="width:100%">${I('plus',14,'color:#94a3b8')}Add step</button></div>`;
- const seq=side.querySelector('.seqx');seq.appendChild(X.rulesBlock(S,()=>X.openScene(name,S.img),{kind:'scene'}));
+ <div class="xseqslot"></div>`;
+ /* Sequence: the very same section (step cards, step menu, editors) the other panels use */
+ S.steps=(S.steps||[]).map(x=>typeof x==='string'?{k:x,open:false,game:"Jesse's Jigsaw",file:null,vol:80,end:false,char:null,state:null,pos:'Left',lines:['']}:x);
+ X.seqMount(side.querySelector('.xseqslot'),S,'When the player zooms in','Add a narrative, mini game or video to play when they zoom in.');
+ const seq=side.querySelector('.sec.seq');seq.querySelectorAll('.xrules').forEach(r=>r.remove());seq.appendChild(X.rulesBlock(S,()=>X.openScene(name,S.img),{kind:'scene'}));
  side.querySelector('[data-a=x]').onclick=X.closeSide;
  side.querySelector('[data-a=img]').onclick=()=>X.file('image/*',f=>{S.img=URL.createObjectURL(f);X.openScene(name,S.img);toast('Scene image replaced')});
  side.querySelector('[data-a=mus]').onclick=e=>{e.stopPropagation();const b=e.currentTarget,r=rectSt(b);X.soundPicker(e.currentTarget,S.music,v=>{S.music=v;X.openScene(name,S.img);toast(`${esc(v)} set as the background music`)},{w:300,empty:'Upload an M4A and it’s added to Media too.'})};
  const rm=side.querySelector('[data-a=rmm]');if(rm)rm.onclick=()=>{S.music=null;X.openScene(name,S.img)};
  const vr=side.querySelector('.xvrow input');if(vr)vr.oninput=()=>{S.vol=+vr.value};
- side.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.steps.splice(+b.dataset.del,1);X.openScene(name,S.img)});
- side.querySelector('[data-a=add]').onclick=e=>{e.stopPropagation();const r=rectSt(e.currentTarget);X.menu(STEPK.map(([kk,t])=>({label:t,on:()=>{S.steps.push(kk);X.openScene(name,S.img);toast(`${t} added to ${esc(name)}`)}})),r.l,r.b+4,{w:r.w})};
  side.querySelector('[data-a=ren]').onclick=()=>{const sp=side.querySelector('.snm'),i=document.createElement('input');i.className='rnin xtin';i.value=S.name;i.style.cssText='font-size:16px;font-weight:600;padding:2px 6px';sp.replaceWith(i);i.focus();i.select();
   const done=ok=>{if(!i.isConnected)return;const v=i.value.trim();if(ok&&v&&v!==S.name){delete X.SCN[name];S.name=v;X.SCN[v]=S;toast(`Renamed to ${esc(v)}`);X.openScene(v,S.img)}else X.openScene(name,S.img)};i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};i.onblur=()=>done(true)}};
 })();
@@ -3542,6 +3601,49 @@ document.addEventListener('click',e=>{const f=e.target.closest&&e.target.closest
 /* inventory icon shows the custom one */
 {const prev=window.__afterInsp;window.__afterInsp=h=>{prev&&prev(h);if(h&&h.kind==='inventory'&&h.invIcon){const im=$('#hListImg');if(im)im.src=h.invIcon}}}
 })();
+/* ---------- one Sequence section for every panel ----------
+   The scene layer panel borrows the properties panel's own Sequence section (same step cards, step menu and editors)
+   and gives it back when a layer is selected or the panel closes. */
+(()=>{const X=window.X,{$}=X;let home=null,orig=null;
+const seqEl=()=>{const b=document.getElementById('addStep');return b&&b.closest('.sec')};
+X.seqMount=(slot,target,sub,empty)=>{const el=seqEl();if(!el||!slot)return;
+ if(!home){home={p:el.parentElement,n:el.nextSibling};orig={sub:(el.querySelector('.sub')||{}).textContent,em:(el.querySelector('#seqEmpty span')||{}).textContent}}
+ el.querySelectorAll('.xrules').forEach(r=>r.remove());slot.replaceWith(el);
+ const sb=el.querySelector('.sub');if(sb)sb.textContent=sub;const em=el.querySelector('#seqEmpty span');if(em)em.textContent=empty;
+ window.__seqTarget=target;if(window.__renderSteps)__renderSteps()};
+window.__seqHome=()=>{if(!home)return;const el=seqEl();window.__seqTarget=null;if(el&&el.parentElement!==home.p){el.querySelectorAll('.xrules').forEach(r=>r.remove());home.p.insertBefore(el,home.n&&home.n.parentElement===home.p?home.n:null)}
+ if(el&&orig){const sb=el.querySelector('.sub');if(sb&&orig.sub)sb.textContent=orig.sub;const em=el.querySelector('#seqEmpty span');if(em&&orig.em)em.textContent=orig.em}};
+{const c=X.closeSide;X.closeSide=(...a)=>{window.__seqHome();return c(...a)}}
+{const o=X.openSide;X.openSide=(k,...a)=>{window.__seqHome();return o(k,...a)}}
+})();
+/* ---------- step editors: Mini game, Unlock layer, Collect item, End game (per "Properties Panel : hotspot types & narrative") ----------
+   Used by the properties panel's step cards and by the Nodes step panel, so both look and behave the same. */
+(()=>{const X=window.X,{esc,I,rectSt,toast}=X;
+const dd=(a,val,ph)=>`<button class="xdd" data-a="${a}"><span class="${val?'':'ph'}">${esc(val||ph)}</span>${I('chevd',14,'color:#94a3b8')}</button>`;
+const tg=(a,on,t,d)=>`<div class="xtgrow"><div><b>${t}</b><span>${d}</span></div><button class="xsw${on?' on':''}" data-a="${a}" role="switch" aria-checked="${!!on}" aria-label="${esc(t)}"><i></i></button></div>`;
+window.__stepEditor2=(root,s,rr)=>{const hs=X.hs();let h='';
+ if(s.k==='minigame'){h=`<p class="xl10">Choose a mini game</p>${dd('game',s.game||"Jesse's Jigsaw")}<p class="xh11">Mini games built in this tool. Completed and Quit appear as output ports on the node.</p>`}
+ if(s.k==='unlock'){const L=hs.filter(x=>x.kind==='interactive'&&(x.state==='locked'||x.name===s.layer));
+  h=`<p class="xl10">Layer to unlock</p>${dd('layer',s.layer,L.length?'Choose a locked layer':'No locked layers yet')}<p class="xh11">Only Locked interactive layers are listed</p>
+  <p class="xl10" style="margin-top:12px">Switches the layer to</p><div class="xseg">${['Open','Fixed'].map(v=>`<button data-to="${v}" class="${(s.to||'Open')===v?'on':''}">${v}</button>`).join('')}</div>
+  ${tg('vid',s.vid!==false,'Play the layer’s unlock video','Uses the video set on the layer’s Locked state')}`}
+ if(s.k==='collect'){h=`<p class="xl10">Item</p>${dd('item',s.item,'Choose an item')}<p class="xh11">Inventory objects in this game</p>
+  <div class="xtwo"><div><p class="xl10">Coins</p><input class="xtin xcoins" type="number" min="0" value="${s.coins==null?25:s.coins}" aria-label="Coins"></div><div><p class="xl10">Sticker</p>${dd('stk',s.sticker,'None')}</div></div>
+  ${tg('toast',s.toast!==false,'Show “Item collected” toast','Brief confirmation in the game')}`}
+ if(s.k==='endgame'){h=`<p class="xl10">Ending</p>${dd('end',s.ending||'Game complete','Game complete')}<p class="xh11">The game ends after this step. Players see the ending screen.</p>
+  ${tg('score',s.score!==false,'Show the score','Found objects and time on the ending screen')}`}
+ root.innerHTML=`<div class="xed2in">${h}</div>`;root.onclick=e=>e.stopPropagation();
+ const menu=(b,items,cur,set)=>{const r=rectSt(b);X.menu(items.length?items.map(v=>({label:v,check:v===cur,on:()=>{set(v);rr()}})):[{label:'Nothing to choose yet',disabled:true}],r.l,r.b+4,{w:r.w})};
+ const q=a=>root.querySelector(`[data-a=${a}]`);
+ if(q('game'))q('game').onclick=e=>{e.stopPropagation();menu(e.currentTarget,["Jesse's Jigsaw",'Memory match'],s.game,v=>s.game=v)};
+ if(q('layer'))q('layer').onclick=e=>{e.stopPropagation();menu(e.currentTarget,hs.filter(x=>x.kind==='interactive'&&x.state==='locked').map(x=>x.name),s.layer,v=>s.layer=v)};
+ root.querySelectorAll('[data-to]').forEach(b=>b.onclick=e=>{e.stopPropagation();s.to=b.dataset.to;rr()});
+ if(q('item'))q('item').onclick=e=>{e.stopPropagation();const inv=[...new Set([...hs.filter(x=>x.kind==='inventory').map(x=>x.name),...((window.__up||{}).inventory||[]).map(x=>x[0]),...(window.__fresh?[]:((window.__LIB||{}).inventory||[]).map(x=>x[0]||x.n||x))])].filter(v=>typeof v==='string');menu(e.currentTarget,inv,s.item,v=>s.item=v)};
+ if(q('stk'))q('stk').onclick=e=>{e.stopPropagation();menu(e.currentTarget,['None','Golden key sticker','Star sticker','Teacup sticker'],s.sticker||'None',v=>s.sticker=v==='None'?null:v)};
+ if(q('end'))q('end').onclick=e=>{e.stopPropagation();menu(e.currentTarget,['Game complete','Try again','To be continued'],s.ending||'Game complete',v=>s.ending=v)};
+ const co=root.querySelector('.xcoins');if(co){co.onkeydown=e=>e.stopPropagation();co.onchange=()=>{s.coins=Math.max(0,+co.value||0);rr()}}
+ root.querySelectorAll('.xsw').forEach(b=>b.onclick=e=>{e.stopPropagation();const k={vid:'vid',toast:'toast',score:'score'}[b.dataset.a];s[k]=s[k]===false;rr()})};
+})();
 
 /* ================= Row S · Nodes: add one new scene layer from a scene's port =================
    - Hover a scene node: + on its right port. Drag it out and release on empty space → "Untitled scene layer" is added
@@ -3597,15 +3699,16 @@ function openPanel(n){if(X.openScene)X.openScene(n,window.__sceneThumb?__sceneTh
 /* empty layer panel: Scene image → Assign from Scenes */
 function emptyPanel(name){const S=X.side;const row=S.querySelector('.xrowth');if(!row)return;
  row.querySelector('.th').classList.add('xph');row.querySelector('.th').style.backgroundImage='none';
- row.querySelector('.tx b').textContent='No scene art yet';row.querySelector('.tx span').textContent='Pick one from Scenes, or drag a scene onto the node.';
+ row.querySelector('.tx b').textContent='Needs scene art';row.querySelector('.tx span').textContent='Assign one of your scenes, or drag one onto the node.';
  const b=row.querySelector('[data-a=img]');b.textContent='Assign';b.dataset.tip='Assign a scene';b.dataset.tipd='Opens the Scenes tab. Click a scene that isn’t in the tree yet.';
  b.onclick=e=>{e.stopPropagation();pickScene(name)};
- const del=document.createElement('button');del.className='xlink red';del.textContent='Remove this scene layer';del.style.marginTop='10px';del.onclick=()=>{X.closeSide();__removeEmpty();toast('New scene layer removed')};row.parentElement.appendChild(del)}
+}
 /* the Replace on a real scene layer also picks from Scenes (swaps the scene art) */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.xsp [data-a=img]');if(!b||!FR().on)return;const n=(X.side.querySelector('.snm')||{}).textContent;if(!n||isEmpty(n))return;e.preventDefault();e.stopImmediatePropagation();pickScene(n)},true);
 
 /* ---------- Scenes tab pick mode ---------- */
 let SM=null;
+window.__pickScene=t=>pickScene(t);
 function pickScene(target){SM={target};const sw=$$('.side .vswitch button')[0];if(sw&&!sw.classList.contains('on'))sw.click();const t=$('#ttabs [data-k=scenes]');if(t)t.click();setTimeout(paintBar,40);toast(`Pick a scene in the Scenes tab for ${esc(target)}`)}
 function paintBar(){$$('.xscbar').forEach(b=>b.remove());document.body.classList.toggle('xscmode',!!SM);if(!SM)return;const box=$('#scnTiles');if(!box||box.hidden)return;
  const b=document.createElement('div');b.className='xrepbar xscbar';b.innerHTML=`<div class="tx"><b>${isEmpty(SM.target)?'Assign a scene':'Replace scene art'}</b><span>for ${esc(SM.target)} · click a scene below</span></div><div class="ac"><button class="xbtn2" data-a="up">Upload new…</button><button class="xbtn2 xcan" data-a="cancel">Cancel</button></div>`;
@@ -3640,6 +3743,36 @@ addEventListener('pointermove',e=>{const t=$('#tiles .tile.dragsrc');if(!t||!onN
  if(hotS&&hotS!==n)hotS.classList.remove('xdrophot');hotS=n;if(n)n.classList.add('xdrophot')},true);
 addEventListener('pointerup',e=>{if(!hotS)return;const n=hotS;hotS=null;n.classList.remove('xdrophot');if(window.__selScene)__selScene(nm(n));
  const before=X.hs().length;setTimeout(()=>{if(X.hs().length>before){const h=X.hs()[X.hs().length-1];h.scene=nm(n);if(window.__renderNodes)__renderNodes();toast(`${esc(h.name)} added to ${esc(nm(n))}`)}},0)},true);
+})();
+/* scene switcher dropdown (top-left of the canvas) */
+(()=>{const X=window.X,{esc,rectSt}=X;
+window.__crumbMenu=(btn,list,go)=>{const r=rectSt(btn);
+ X.listMenu(list.map(s=>({label:s.n,sublabel:s.empty?'Needs scene art':(s.d?'in '+s.par.split(' › ').pop():'First scene'),thumb:s.th,check:s.cur,v:s.n})),r.l,r.b+6,{w:300,cls:'xscm',ph:'Search scene layers',search:list.length>6,on:x=>{if(x.v)go(x.v)}})};
+})();
+/* sequence step panel (Nodes): same properties-panel header as every other panel */
+(()=>{const X=window.X,{esc,I}=X;
+window.__nspHead=(name,s,title)=>{const D=(window.__STEP||{})[s.k]||[title,'m_narrative','rgba(139,127,255,.18)'];
+ const FR=window.__FR||{},w=FR.where&&FR.where[name];let own='',idx=0,tot=0;
+ if(w&&w.arr){idx=w.arr.indexOf(w.st)+1;tot=w.arr.length;const h=X.hs().find(z=>z.steps===w.arr);if(h)own=h.name;else{const sc=Object.values(X.SCN||{}).find(z=>z.steps===w.arr);if(sc)own=sc.name}}
+ return `<div class="sec hdr nsphx"><div class="xlh"><div class="xtag stp"><span class="si" style="background:${D[2]}"><img src="${__A[(D[1])+'.svg']||'assets/'+(D[1])+'.svg'}" width="11" height="11" alt=""></span>${esc(title)} step</div><span style="display:flex;gap:6px">${s.k==='narrative'?`<button class="xclose" data-a="nspdel" aria-label="Delete step" data-tip="Delete step">${I('trash',14)}</button>`:''}<button class="xclose" data-a="nspx" aria-label="Close" data-tip="Close" data-kbd="Esc">${I('x',14)}</button></span></div><div class="name"><span class="gtitle">${esc(name)}</span></div>${own?`<p class="xown">Step ${idx} of ${tot} in ${esc(own)}’s sequence</p>`:'<p class="xown">Part of this scene’s sequence</p>'}</div>`};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#nsp [data-a=nspx]');if(b&&window.__nspClose){e.stopPropagation();__nspClose()}const d=e.target.closest&&e.target.closest('#nsp [data-a=nspdel]');if(d){e.stopPropagation();const x=document.querySelector('#nsp .ncard .ndel');if(x)x.click()}},true);
+})();
+/* canvas: empty state for a scene layer that has no art yet (same pattern as A4 "Upload your first scene") */
+(()=>{const X=window.X,{$,$$,esc,toast}=X;let card=null;
+const FR=()=>window.__FR||{};
+function paint(){const lay=$('#freshLayer');if(!lay)return;const cur=window.__curScene&&__curScene();const f=FR();const p=f.on&&f.placed&&f.placed.find(x=>x.n===cur);
+ const show=!!(p&&p.empty&&X.view()==='canvas'&&!lay.hidden);const img=$('#fScene');
+ if(!card){card=document.createElement('div');card.className='cempty xcempty3';card.id='cEmpty3';card.hidden=true;lay.appendChild(card)}
+ if(img)img.style.visibility=show?'hidden':'';card.hidden=!show;if(!show)return;
+ const lib=$$('#scnTiles .sctile[data-n]').map(t=>t.dataset.n),free=lib.filter(n=>!f.placed.some(x=>x.n===n));const par=p.parent||'the scene before it';
+ const key=cur+'|'+free.length+'|'+par;if(card.dataset.k===key)return;card.dataset.k=key;
+ card.innerHTML=free.length?`<span class="ic48"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAA3CAYAAACo29JGAAABx0lEQVR4Xu2ZzU3DMBiG3y8/tEc2oBvACN2gB07AgWQD2IAR2gFQc0FcYYMyAR0hTADHNhENcmmLIpHGcfK5WHzPMVJsP3n9E9uAIAiC8M8hG/7RtDhGkN/BwwiEp+Ty6NZGvexya7Ewm4HodCfkIUkujmJuQY+zgl/FFCtE0WM25axbwSZXKbbFgiCLXK2YJcHO5bTFLAh2KtdYjFmwM7lKMUKKFV5Kk4eHBAXeSs8YxmAncvvE/F44BJCWZ0ZKkYdDbsHWcnVi9+dUTmhDEvMLtpIzFbMlaCzXVsyGoLEcwmxc+qVSENZjrKorVsHVRc3liK5LjTUU00mw8qvUYC5X0GxXdkuxvYJqKTHEXC4PYvgYqzXLpCvWdlFVto/xZikxIjB6C/geJwDLvqyrss2TcwCRcxVJzlUkOVeR5FxFknMVSc5V7CTn4WfvpzbsRWC8R2sC+y3Plughi0A0QuHNkit/0qSRgiC4gfaEsj6ExeLs8Fr9eRLTh047tOSiaTHY3Guf6BTKTOr39Q5+9da5IL8B/QkxxeBzsdQ6ddOUo3fmNBpB1HvVeUHv3HIRTNDPB1hB3bUdGJoXSzwfuBGCIAiCG3wBjUXTZ7O69aEAAAAASUVORK5CYII=" width="22" height="22" alt=""></span><b>Pick the art for this scene layer</b><p>Players zoom in here from ${esc(par)}. Choose one of your imported scenes, or import a new one.</p><div class="xrowb"><button class="b36p" data-a="pick">Choose a scene</button><button class="xbtn2 xsecb" data-a="imp">Import a new scene</button></div><small>or drag a scene here from the Scenes tab</small>`
+  :`<span class="ic48"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADcAAAA3CAYAAACo29JGAAABx0lEQVR4Xu2ZzU3DMBiG3y8/tEc2oBvACN2gB07AgWQD2IAR2gFQc0FcYYMyAR0hTADHNhENcmmLIpHGcfK5WHzPMVJsP3n9E9uAIAiC8M8hG/7RtDhGkN/BwwiEp+Ty6NZGvexya7Ewm4HodCfkIUkujmJuQY+zgl/FFCtE0WM25axbwSZXKbbFgiCLXK2YJcHO5bTFLAh2KtdYjFmwM7lKMUKKFV5Kk4eHBAXeSs8YxmAncvvE/F44BJCWZ0ZKkYdDbsHWcnVi9+dUTmhDEvMLtpIzFbMlaCzXVsyGoLEcwmxc+qVSENZjrKorVsHVRc3liK5LjTUU00mw8qvUYC5X0GxXdkuxvYJqKTHEXC4PYvgYqzXLpCvWdlFVto/xZikxIjB6C/geJwDLvqyrss2TcwCRcxVJzlUkOVeR5FxFknMVSc5V7CTn4WfvpzbsRWC8R2sC+y3Plughi0A0QuHNkit/0qSRgiC4gfaEsj6ExeLs8Fr9eRLTh047tOSiaTHY3Guf6BTKTOr39Q5+9da5IL8B/QkxxeBzsdQ6ddOUo3fmNBpB1HvVeUHv3HIRTNDPB1hB3bUdGJoXSzwfuBGCIAiCG3wBjUXTZ7O69aEAAAAASUVORK5CYII=" width="22" height="22" alt=""></span><b>Import art for this scene layer</b><p>Players zoom in here from ${esc(par)}. Every scene you’ve imported is already in the game, so bring in a new one.</p><button class="b36p" data-a="imp">Import a new scene</button><small>or drop an SVG file here</small>`;
+ const pk=card.querySelector('[data-a=pick]');if(pk)pk.onclick=e=>{e.stopPropagation();const pick=window.__pickScene;if(pick)pick(cur)};
+ card.querySelector('[data-a=imp]').onclick=e=>{e.stopPropagation();const t=$('#ttabs [data-k=scenes]');if(t)t.click();setTimeout(()=>{const b=$('#importBtn');if(b)b.click()},60)}}
+setInterval(paint,300);
+/* highlight while a scene tile is dragged over the canvas */
+addEventListener('pointermove',()=>{if(card&&!card.hidden)card.classList.toggle('hot',!!$('.sctile.dragsrc'))},true);
 })();
 
 </script>
